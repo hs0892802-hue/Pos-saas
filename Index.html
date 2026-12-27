@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>POS SaaS - تسجيل الدخول</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#f8fafc;--mut:#94a3b8;--pri:#0ea5e9;--ok:#16a34a;--bad:#dc2626;}
+    *{box-sizing:border-box;}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Tahoma,sans-serif;background:var(--bg);color:var(--txt);}
+    .auth-wrap{min-height:100vh;display:grid;place-items:center;padding:16px;}
+    .auth-card{width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;}
+    .auth-card h1{margin:0 0 14px;font-size:20px;}
+    label{display:block;margin-top:12px;font-size:13px;color:var(--mut);}
+    input,select{width:100%;margin-top:6px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:#0b1220;color:var(--txt);font-size:14px;}
+    button{cursor:pointer;border:0;border-radius:8px;padding:10px 14px;font-weight:700;font-size:14px;}
+    .btn-pri{width:100%;margin-top:16px;background:var(--pri);color:#fff;}
+    .btn-out{background:var(--bad);color:#fff;}
+    .btn-ok{background:var(--ok);color:#fff;}
+    .msg{margin-top:12px;font-size:13px;color:#fca5a5;min-height:18px;}
+    #app{display:none;max-width:1160px;margin:0 auto;padding:16px;}
+    .topbar{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:14px;}
+    .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;}
+    .tabs button{background:#0b1220;color:var(--txt);border:1px solid var(--line);}
+    .tabs button.active{background:var(--pri);border-color:var(--pri);}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px;}
+    .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;}
+    .kpi .v{font-size:22px;font-weight:800;margin-top:6px;}
+    .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;}
+    .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;}
+    .hidden{display:none;}
+  </style>
+</head>
+<body>
+  <div id="authScreen" class="auth-wrap">
+    <div class="auth-card">
+      <h1>تسجيل الدخول - POS SaaS</h1>
+      <form id="loginForm">
+        <label for="email">البريد الإلكتروني</label>
+        <input id="email" type="email" required autocomplete="email" placeholder="name@example.com" />
+
+        <label for="password">كلمة المرور</label>
+        <input id="password" type="password" required autocomplete="current-password" placeholder="••••••••" />
+
+        <button id="loginBtn" class="btn-pri" type="submit">دخول</button>
+      </form>
+      <div id="authMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <div id="app">
+    <div class="topbar">
+      <div>
+        <strong id="storeTitle">نظام إدارة المحلات</strong>
+        <span id="roleBadge" style="color:var(--mut);margin-right:8px;"></span>
+      </div>
+      <button id="logoutBtn" class="btn-out" type="button">خروج</button>
+    </div>
+
+    <div class="tabs">
+      <button class="active" data-tab="pos">نقطة البيع</button>
+      <button data-tab="cashier">الكاشير</button>
+      <button data-tab="stock">المخزون</button>
+      <button data-tab="parties">العملاء والموردون</button>
+      <button data-tab="expenses">المصروفات</button>
+      <button id="saasTab" class="hidden" data-tab="saas">إدارة المحلات (SaaS)</button>
+    </div>
+
+    <div class="grid">
+      <div class="kpi"><div>إجمالي المبيعات</div><div id="kpiSales" class="v">0</div></div>
+      <div class="kpi"><div>المصروفات</div><div id="kpiExp" class="v">0</div></div>
+      <div class="kpi"><div>صافي التقفيل</div><div id="kpiNet" class="v">0</div></div>
+    </div>
+
+    <div id="tab-pos" class="panel">
+      <div class="row">
+        <div><label>المنتج</label><input id="itemName" placeholder="اسم المنتج" /></div>
+        <div><label>الكمية</label><input id="itemQty" type="number" min="1" value="1" /></div>
+        <div><label>السعر</label><input id="itemPrice" type="number" min="0" step="0.01" value="0" /></div>
+        <div><button id="addInvoiceItem" class="btn-ok" type="button" style="width:100%;">إضافة للفاتورة</button></div>
+      </div>
+      <p id="posSummary" style="margin-top:14px;color:var(--mut);">الإجمالي: 0</p>
+    </div>
+
+    <div id="tab-cashier" class="panel hidden">الكاشير متصل بحساب المحل الحالي.</div>
+    <div id="tab-stock" class="panel hidden">إدارة المخزون للمحل الحالي.</div>
+    <div id="tab-parties" class="panel hidden">العملاء والموردون للمحل الحالي.</div>
+    <div id="tab-expenses" class="panel hidden">المصروفات للمحل الحالي.</div>
+    <div id="tab-saas" class="panel hidden">لوحة إدارة المحلات (تظهر لـ super_admin فقط).</div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://syqiukxuhqkbrdpgao.supabase.co';
+    const SUPABASE_KEY = 'Sb_publishable_p3av5nfdpYqZmim7e1tTHA_sFxh3pjB';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const authScreen = document.getElementById('authScreen');
+    const app = document.getElementById('app');
+    const loginForm = document.getElementById('loginForm');
+    const loginBtn = document.getElementById('loginBtn');
+    const authMsg = document.getElementById('authMsg');
+    const logoutBtn = document.getElementById('logoutBtn');
+
+    function lockApp(message = '') {
+      app.style.display = 'none';
+      authScreen.style.display = 'grid';
+      if (message) authMsg.textContent = message;
+    }
+
+    async function enforceAuthAndProfile(session) {
+      if (!session?.user) {
+        lockApp('');
+        return;
+      }
+
+      const { data: profile, error } = await sb
+        .from('profiles')
+        .select('role, store_id, stores(name, status)')
+        .eq('user_id', session.user.id)
+        .single();
+
+      if (error || !profile) {
+        await sb.auth.signOut();
+        lockApp('الحساب غير مرتبط بصلاحية في النظام.');
+        return;
+      }
+
+      const storeStatus = profile.stores?.status;
+      if (profile.role !== 'super_admin' && storeStatus && storeStatus !== 'active') {
+        await sb.auth.signOut();
+        lockApp('اشتراك المحل غير نشط.');
+        return;
+      }
+
+      authMsg.textContent = '';
+      authScreen.style.display = 'none';
+      app.style.display = 'block';
+
+      const storeName = profile.stores?.name || 'بدون متجر';
+      document.getElementById('storeTitle').textContent = `${storeName} (${session.user.email})`;
+      document.getElementById('roleBadge').textContent = `(${profile.role})`;
+      document.getElementById('saasTab').classList.toggle('hidden', profile.role !== 'super_admin');
+    }
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      authMsg.textContent = '';
+      loginBtn.disabled = true;
+
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      loginBtn.disabled = false;
+
+      if (error) {
+        lockApp('بيانات الدخول غير صحيحة: ' + error.message);
+        return;
+      }
+      await enforceAuthAndProfile(data.session);
+    });
+
+    logoutBtn.addEventListener('click', async () => {
+      await sb.auth.signOut();
+      lockApp('تم تسجيل الخروج.');
+    });
+
+    document.querySelectorAll('.tabs button[data-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tabs button[data-tab]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('[id^="tab-"]').forEach((p) => p.classList.add('hidden'));
+        document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
+      });
+    });
+
+    let total = 0;
+    document.getElementById('addInvoiceItem').addEventListener('click', () => {
+      const qty = Number(document.getElementById('itemQty').value || 0);
+      const price = Number(document.getElementById('itemPrice').value || 0);
+      total += qty * price;
+      document.getElementById('posSummary').textContent = `الإجمالي: ${total}`;
+      document.getElementById('kpiSales').textContent = String(total);
+      document.getElementById('kpiNet').textContent = String(total);
+    });
+
+    sb.auth.onAuthStateChange((_event, session) => {
+      enforceAuthAndProfile(session);
+    });
+
+    (async () => {
+      const { data: { session } } = await sb.auth.getSession();
+      await enforceAuthAndProfile(session);
+    })();
+  </script>
+</body>
+</html>
